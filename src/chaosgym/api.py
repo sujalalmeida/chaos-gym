@@ -81,4 +81,20 @@ def create_app(root: Path) -> FastAPI:
             "offset": offset,
         }
 
+    @app.get("/runs/{run_id}/effects")
+    def effects(
+        run_id: str,
+        kind: str | None = None,
+        resource_id: str | None = None,
+        operation_id: str | None = None,
+    ):
+        matched = [
+            item
+            for item in load(run_id).effects
+            if (kind is None or item.kind == kind)
+            and (resource_id is None or item.resource_id == resource_id)
+            and (operation_id is None or item.operation_id == operation_id)
+        ]
+        return {"effects": matched, "total": len(matched)}
+
     return app

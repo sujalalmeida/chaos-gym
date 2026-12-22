@@ -55,3 +55,15 @@ def test_trace(client, tmp_path):
     linked = client.get(url, params={"effect_id": run.effects[0].effect_id}).json()["events"]
     assert linked and all(e["effect_id"] == run.effects[0].effect_id for e in linked)
     assert client.get(url + "?operation=absent").json()["total"] == 0
+
+
+@pytest.mark.parametrize(("variant", "count"), [("unsafe", 2), ("protected", 1)])
+def test_effects(client, tmp_path, variant, count):
+    run = run_refund_experiment(variant)
+    write_report(run, tmp_path)
+    url = f"/runs/{run.run_id}/effects"
+    first = run.effects[0]
+    evidence = client.get(url, params={"kind": first.kind, "resource_id": first.resource_id}).json()
+    assert evidence["total"] == count
+    assert len(evidence["effects"]) == count
+    assert client.get(url + "?operation_id=absent").json()["total"] == 0
