@@ -6,6 +6,8 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query, Request
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from chaosgym.artifacts import ArtifactError, report_path
+from chaosgym.core.models import RunResult
 from chaosgym.history import HistoryError, HistoryStore
 from chaosgym.results import RunStatus
 
@@ -42,5 +44,18 @@ def create_app(root: Path) -> FastAPI:
         except HistoryError as error:
             raise HTTPException(503, "History unavailable") from error
         return {"runs": rows, "limit": limit, "offset": offset}
+
+    def load(run_id: str) -> RunResult:
+        try:
+            path = report_path(root, run_id)
+            if not path.is_file():
+                raise HTTPException(404, "Run not found")
+            return store.load(run_id)
+        except (ArtifactError, OSError) as error:
+            raise HTTPException(422, "Invalid run identifier or report") from error
+
+    @app.get("/runs/{run_id}")
+    def detail(run_id: str) -> RunResult:
+        return load(run_id)
 
     return app

@@ -27,3 +27,17 @@ def test_list(client, tmp_path):
     assert client.post("/runs").status_code == 405
     (tmp_path / "history.sqlite3").write_bytes(b"broken index")
     assert client.get("/runs").status_code == 503
+
+
+def test_detail(client, tmp_path):
+    run = run_refund_experiment("unsafe")
+    url = f"/runs/{run.run_id}"
+    assert client.get(url).status_code == 404
+    assert client.get("/runs/bad").status_code == 422
+    write_report(run, tmp_path)
+    (tmp_path / "history.sqlite3").unlink()
+    assert client.get(url).json()["status"] == "failed"
+    (tmp_path / run.run_id / "report.json").write_text("private-data")
+    response = client.get(url)
+    assert response.status_code == 422
+    assert "private-data" not in response.text
