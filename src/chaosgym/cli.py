@@ -188,6 +188,8 @@ def history(
     root: Annotated[Path, typer.Option(help="Saved run directory.")] = Path(".chaosgym/runs"),
     status: Annotated[RunStatus | None, typer.Option(help="Filter by run outcome.")] = None,
     project: Annotated[str | None, typer.Option(help="Filter by exact project name.")] = None,
+    scenario: Annotated[str | None, typer.Option()] = None,
+    fault_type: Annotated[str | None, typer.Option("--fault")] = None,
     limit: Annotated[int, typer.Option(min=1, max=1000, help="Maximum runs to list.")] = 20,
     offset: Annotated[int, typer.Option(min=0, help="Skip this many runs.")] = 0,
     rebuild: Annotated[bool, typer.Option(help="Rebuild SQLite summaries from reports.")] = False,
@@ -199,7 +201,14 @@ def history(
     try:
         store = HistoryStore(root)
         rebuilt = _prepare_history(store, rebuild=rebuild)
-        rows = store.list_runs(status=status, project=project, limit=limit, offset=offset)
+        rows = store.list_runs(
+            status=status,
+            project=project,
+            scenario=scenario,
+            fault_type=fault_type,
+            limit=limit,
+            offset=offset,
+        )
     except (OSError, ValueError) as error:
         Console(stderr=True, markup=False).print(f"History error: {error}")
         raise typer.Exit(2) from error

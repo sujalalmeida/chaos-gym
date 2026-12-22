@@ -79,3 +79,14 @@ def test_history_without_artifacts_is_read_only_and_configuration_errors_are_cle
     assert not root.exists()
     result = runner.invoke(app, ["history", "--limit", "0"])
     assert result.exit_code == 2
+
+
+def test_filter_scenario_and_fault(tmp_path):
+    run = run_refund_experiment("unsafe")
+    write_report(run, tmp_path)
+    args = ["history", "--root", str(tmp_path), "--json", "--scenario", run.scenario, "--fault"]
+    assert (
+        json.loads(CliRunner().invoke(app, args + [run.fault.type]).stdout)["runs"][0]["run_id"]
+        == run.run_id
+    )
+    assert json.loads(CliRunner().invoke(app, args + ["other"]).stdout)["runs"] == []

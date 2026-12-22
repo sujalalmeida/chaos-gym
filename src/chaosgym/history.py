@@ -154,6 +154,8 @@ class HistoryStore:
         *,
         status: RunStatus | None = None,
         project: str | None = None,
+        scenario: str | None = None,
+        fault_type: str | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[RunSummary, ...]:
@@ -170,6 +172,12 @@ class HistoryStore:
         if project is not None:
             conditions.append("project = ?")
             parameters.append(project)
+        if scenario is not None:
+            conditions.append("scenario = ?")
+            parameters.append(scenario)
+        if fault_type is not None:
+            conditions.append("fault_type = ?")
+            parameters.append(fault_type)
         where = " WHERE " + " AND ".join(conditions) if conditions else ""
         with self._connect(write=False) as connection:
             rows = connection.execute(
