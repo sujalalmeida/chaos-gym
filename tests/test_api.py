@@ -41,3 +41,17 @@ def test_detail(client, tmp_path):
     response = client.get(url)
     assert response.status_code == 422
     assert "private-data" not in response.text
+
+
+def test_trace(client, tmp_path):
+    run = run_refund_experiment("unsafe")
+    write_report(run, tmp_path)
+    url = f"/runs/{run.run_id}/events"
+    page = client.get(url + "?limit=1&offset=1").json()
+    assert page["total"] == len(run.events)
+    assert [e["event_id"] for e in page["events"]] == [run.events[1].event_id]
+    fault = client.get(url + "?event_type=fault_injected").json()["events"]
+    assert [e["event_id"] for e in fault] == [run.fault.event_id]
+    linked = client.get(url, params={"effect_id": run.effects[0].effect_id}).json()["events"]
+    assert linked and all(e["effect_id"] == run.effects[0].effect_id for e in linked)
+    assert client.get(url + "?operation=absent").json()["total"] == 0

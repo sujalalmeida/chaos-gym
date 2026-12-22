@@ -58,4 +58,27 @@ def create_app(root: Path) -> FastAPI:
     def detail(run_id: str) -> RunResult:
         return load(run_id)
 
+    @app.get("/runs/{run_id}/events")
+    def events(
+        run_id: str,
+        operation: str | None = None,
+        event_type: str | None = None,
+        effect_id: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ):
+        matched = [
+            event
+            for event in load(run_id).events
+            if (operation is None or event.operation == operation)
+            and (event_type is None or event.event_type == event_type)
+            and (effect_id is None or event.effect_id == effect_id)
+        ]
+        return {
+            "events": matched[offset : offset + limit],
+            "total": len(matched),
+            "limit": limit,
+            "offset": offset,
+        }
+
     return app
