@@ -86,6 +86,7 @@ Each saved run is indexed in local SQLite storage alongside its JSON artifacts.
 ```sh
 chaosgym history
 chaosgym history --status failed --project refund-agent --json
+chaosgym history --scenario lost-refund-acknowledgment --fault response_lost_after_commit
 chaosgym show latest --trace
 chaosgym show <run-id> --json
 ```
@@ -104,7 +105,40 @@ artifact folders. Invalid reports are skipped with diagnostics. JSON reports
 remain the source of truth. See [history storage](docs/history.md) for recovery
 and compatibility details.
 
-To check an untriggered fault:
+## Compare two runs
+
+Use full IDs from `chaosgym history` in baseline-first order.
+
+```sh
+chaosgym compare <before-id> <after-id> --json
+```
+
+Both runs must share a project, scenario and fault configuration. The comparison
+lists target attempts and fault activations separately from ledger counts by
+effect kind and resource. Omit `--json` to see signed changes in committed counts.
+A successful comparison exits with zero even when a saved run failed.
+
+## Local API
+
+```sh
+python -m pip install -e '.[api]'
+chaosgym serve --port 8765
+curl 'http://127.0.0.1:8765/runs?status=failed&limit=10'
+```
+
+The service binds to IPv4 loopback and accepts reads without authentication.
+Other local processes can read reports while it runs. Use `--root` to select
+a different run directory. Startup indexes older reports if the index is missing.
+
+| GET path | Query parameters |
+| --- | --- |
+| `/runs` | status, project, scenario, fault_type, limit, offset |
+| `/runs/{id}` | Full report |
+| `/runs/{id}/events` | operation, event_type, effect_id, limit, offset |
+| `/runs/{id}/effects` | kind, resource_id, operation_id |
+| `/compare` | before and after (full run IDs) |
+
+## Untriggered faults
 
 ```sh
 chaosgym demo refund --variant protected --on-call 2
@@ -143,7 +177,7 @@ uses the same engine as configured scenarios.
 Saved runs have a rebuildable SQLite index, filtered CLI history, and direct
 assertion and timeline inspection. Existing schema-one reports remain readable.
 
-Next: a local history API, a trace viewer, and a verified LangGraph adapter.
+Next up are a trace viewer and a verified LangGraph adapter.
 Async integrations, HTTP/provider interception, live-model evaluation, and the
 dashboard are not supported yet. Scenario integrations execute trusted Python;
 worker supervision is not an operating-system security sandbox.

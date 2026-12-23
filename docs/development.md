@@ -79,7 +79,6 @@ ordering assertion is also tested against deliberately invalid ledger histories.
 
 ## Next milestone
 
-- Expose local history and trace details through a loopback-only FastAPI service.
 - Build a basic trace viewer from stored outcomes and events.
 - Add async support before verifying a LangGraph integration.
 
