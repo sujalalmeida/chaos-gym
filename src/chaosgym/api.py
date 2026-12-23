@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from chaosgym.artifacts import ArtifactError, report_path
+from chaosgym.comparison import Comparison, compare_runs
 from chaosgym.core.models import RunResult
 from chaosgym.history import HistoryError, HistoryStore
 from chaosgym.results import RunStatus
@@ -96,5 +97,13 @@ def create_app(root: Path) -> FastAPI:
             and (operation_id is None or item.operation_id == operation_id)
         ]
         return {"effects": matched, "total": len(matched)}
+
+    @app.get("/compare")
+    def compare(before: str, after: str) -> Comparison:
+        left, right = load(before), load(after)
+        try:
+            return compare_runs(left, right)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
 
     return app

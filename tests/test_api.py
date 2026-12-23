@@ -87,3 +87,18 @@ def test_serve(monkeypatch, tmp_path):
     assert options == dict(host="127.0.0.1", port=9876, proxy_headers=False, access_log=False)
     with TestClient(api, base_url="http://localhost") as client:
         assert client.get("/runs").json()["runs"][0]["run_id"] == run.run_id
+
+
+def test_compare_endpoint(client, tmp_path):
+    from dataclasses import replace
+
+    unsafe = run_refund_experiment("unsafe")
+    protected = run_refund_experiment("protected")
+    other = replace(run_refund_experiment("protected"), project="other")
+    for run in (unsafe, protected, other):
+        write_report(run, tmp_path)
+    url = f"/compare?before={unsafe.run_id}&after="
+    response = client.get(url + protected.run_id)
+    assert response.json()["after"]["status"] == "passed"
+    assert client.get(url + other.run_id).status_code == 409
+    assert client.get(url + "invalid").status_code == 422
