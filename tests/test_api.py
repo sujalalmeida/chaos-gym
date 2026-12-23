@@ -67,3 +67,23 @@ def test_effects(client, tmp_path, variant, count):
     assert evidence["total"] == count
     assert len(evidence["effects"]) == count
     assert client.get(url + "?operation_id=absent").json()["total"] == 0
+
+
+def test_serve(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from chaosgym.cli import app
+
+    run = run_refund_experiment("protected")
+    write_report(run, tmp_path)
+    (tmp_path / "history.sqlite3").unlink()
+    calls = []
+    monkeypatch.setattr("uvicorn.run", lambda api, **kwargs: calls.append((api, kwargs)))
+    runner = CliRunner()
+    args = ["serve", "--root", str(tmp_path), "--port"]
+    assert runner.invoke(app, args + ["65536"]).exit_code == 2
+    assert runner.invoke(app, args + ["9876"]).exit_code == 0
+    api, options = calls[0]
+    assert options == dict(host="127.0.0.1", port=9876, proxy_headers=False, access_log=False)
+    with TestClient(api, base_url="http://localhost") as client:
+        assert client.get("/runs").json()["runs"][0]["run_id"] == run.run_id

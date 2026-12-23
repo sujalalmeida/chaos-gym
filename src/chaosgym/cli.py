@@ -265,3 +265,26 @@ def show(
         typer.echo(json.dumps(dict(asdict(run), report_path=str(path)), indent=2))
     else:
         _show_run(Console(markup=False), run, path, trace)
+
+
+@app.command()
+def serve(
+    root: Annotated[Path, typer.Option(help="Saved run directory.")] = Path(".chaosgym/runs"),
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8765,
+) -> None:
+    """Serve saved runs on 127.0.0.1."""
+    try:
+        import uvicorn
+
+        from chaosgym.api import create_app
+    except ImportError as error:
+        typer.echo("Install the API extra with pip install 'chaosgym[api]'.", err=True)
+        raise typer.Exit(2) from error
+    try:
+        _prepare_history(HistoryStore(root))
+    except (OSError, ValueError) as error:
+        typer.echo(f"History error: {error}", err=True)
+        raise typer.Exit(2) from error
+    uvicorn.run(
+        create_app(root), host="127.0.0.1", port=port, proxy_headers=False, access_log=False
+    )
