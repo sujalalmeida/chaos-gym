@@ -34,3 +34,26 @@ def test_compare_distinguishes_resources_and_untriggered_runs():
     assert not diff.after.triggered
     with pytest.raises(ValueError):
         compare_runs(run, replace(run, fault=replace(run.fault, on_call=2)))
+
+
+def test_compare_cli(tmp_path):
+    import json
+
+    from typer.testing import CliRunner
+
+    from chaosgym.cli import app
+    from chaosgym.reporting import write_report
+
+    args = ["compare"]
+    for variant in ("unsafe", "protected"):
+        run = run_refund_experiment(variant)
+        write_report(run, tmp_path)
+        args.append(run.run_id)
+    args.extend(["--root", str(tmp_path)])
+    runner = CliRunner()
+    assert "-1" in runner.invoke(app, args).output
+    result = runner.invoke(app, args + ["--json"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["before"]["status"] == "failed"
+    args[1] = "invalid"
+    assert runner.invoke(app, args).exit_code == 2

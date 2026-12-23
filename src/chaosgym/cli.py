@@ -11,6 +11,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from chaosgym.comparison import compare_runs
 from chaosgym.core.models import RunResult
 from chaosgym.core.supervisor import run_scenario
 from chaosgym.history import HistoryError, HistoryStore, RebuildResult
@@ -288,3 +289,39 @@ def serve(
     uvicorn.run(
         create_app(root), host="127.0.0.1", port=port, proxy_headers=False, access_log=False
     )
+
+
+@app.command()
+def compare(
+    before: str,
+    after: str,
+    root: Annotated[Path, typer.Option(help="Saved run directory.")] = Path(".chaosgym/runs"),
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Compare two saved runs by full identifier."""
+    store = HistoryStore(root)
+    try:
+        diff = compare_runs(store.load(before), store.load(after))
+    except (OSError, ValueError) as error:
+        typer.echo(f"Cannot compare runs: {error}", err=True)
+        raise typer.Exit(2) from error
+    if json_output:
+        typer.echo(json.dumps(asdict(diff), indent=2))
+        return
+    console = Console(markup=False)
+    console.print(diff.scenario)
+    for label, row in (("Before", diff.before), ("After", diff.after)):
+        console.print(
+            f"{label} {row.run_id}  {row.variant or '-'}  {row.status.value}", soft_wrap=True
+        )
+        console.print(f"  Attempts: {row.attempts}  Activations: {row.activations}")
+    table = Table("Effect", "Resource", "Before", "After", "Change")
+    for item in diff.effects:
+        table.add_row(
+            item.kind,
+            item.resource_id,
+            str(item.before),
+            str(item.after),
+            f"{item.after - item.before:+d}",
+        )
+    console.print(table)
